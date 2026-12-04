@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 hidetzu
+# Build output, and the copy of the OVMF variables that QEMU writes to
+/build/

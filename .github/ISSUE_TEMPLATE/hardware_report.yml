@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 hidetzu
+
+name: Hardware report
+description: Tell us how the loader ran on a real machine (it worked, or it did not)
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Please do not paste serial numbers, MAC addresses, UUIDs or other values that
+        identify your machine.
+
+  - type: input
+    id: model
+    attributes:
+      label: Machine model
+      placeholder: e.g. ThinkPad X1 Carbon Gen 9
+    validations:
+      required: true
+
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+    validations:
+      required: true
+
+  - type: dropdown
+    id: secure-boot
+    attributes:
+      label: Secure Boot
+      options:
+        - "off"
+        - "on"
+        - I do not know
+    validations:
+      required: true
+
+  - type: input
+    id: screen
+    attributes:
+      label: Screen line
+      description: The loader's line about the screen (resolution and pixel format).
+      placeholder: "[ OK ] screen 1920x1080, stride 1920, BGR"
+
+  - type: dropdown
+    id: reached-example
+    attributes:
+      label: Did it reach the example kernel?
+      options:
+        - "yes"
+        - "no"
+        - I booted my own kernel
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything else (how you made the USB stick, \log.txt, what you saw on the screen).

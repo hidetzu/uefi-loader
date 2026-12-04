@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 hidetzu
+#
+# Build the loader, run the host tests, and boot the example kernel in QEMU (OVMF).
+# The same steps work on an Ubuntu 24.04 machine: install the packages below, then run the make
+# lines in this order.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Ubuntu's ovmf package uses other names than Arch's edk2-ovmf (the Makefile's default).
+      # OVMF_CODE_4M.fd is the build without Secure Boot
+      OVMF_CODE: /usr/share/OVMF/OVMF_CODE_4M.fd
+      OVMF_VARS: /usr/share/OVMF/OVMF_VARS_4M.fd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # clang: the compiler (also the host compiler for the tests); libclang-rt-18-dev: the ASan and
+      # UBSan runtimes (compiler-rt) for the host tests; lld: lld-link (the loader) and ld.lld (the
+      # example kernel); llvm: llvm-readelf and llvm-nm (examples/minimal/check-elf.sh)
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang libclang-rt-18-dev lld llvm make python3 qemu-system-x86 ovmf
+
+      - name: Show tool versions
+        run: |
+          clang --version
+          ld.lld --version
+          qemu-system-x86_64 --version
+          ls -l "$OVMF_CODE" "$OVMF_VARS"
+
+      # Warnings are errors here, so a change that adds one fails. Without the flag, a local build
+      # with a newer clang that warns about something new still succeeds
+      - name: Build
+        run: make EXTRA_CFLAGS=-Werror
+
+      - name: Host tests
+        run: make test
+
+      # QEMU without KVM (TCG). Each case has its own 60 s limit in test/example_boot.py
+      - name: Boot the example kernel in QEMU
+        timeout-minutes: 10
+        run: make test-example-boot OVMF_CODE="$OVMF_CODE" OVMF_VARS="$OVMF_VARS"
+
+      - name: Keep the boot logs and screens
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: example-boot
+          path: build/test/example-boot/
+          if-no-files-found: ignore

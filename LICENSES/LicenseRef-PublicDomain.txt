@@ -1,0 +1,25 @@
+LicenseRef-PublicDomain
+
+Files: font/font8x16.h (glyph data only). The generator, tools/bdf2font.py, is MIT.
+
+The glyph data is the 95 ASCII characters 0x20-0x7E of bdf/shnm8x16a.bdf in the
+Shinonome font 0.9.11p1, converted to a C array. The source archive and its checksum
+are listed in SOURCES.md.
+
+The Shinonome font is public domain:
+
+- The header of shnm8x16a.bdf says (COMMENT lines, the designer's e-mail address
+  left out here):
+    The original is designed by
+      Yasuyuki Furukawa, 2000.
+      (Public Domain)
+    Modified and Maintained by /efont/.
+    (c) /efont/ -- Efont Open Laboratory 2001
+- The LICENSE file in the archive ("Shinonome Font License", 2001, The Electronic Font
+  Open Laboratory) is written in Japanese, and that text in the archive is the
+  authoritative one. In summary, it says: all font data, documents and scripts in the
+  archive are provided as public domain; because copyright cannot currently be waived
+  under Japanese law, the authors listed in AUTHORS declare that they will not exercise
+  their rights, which makes them effectively public domain; they may be freely
+  modified, converted to other formats, embedded and redistributed; and all of them
+  come with no warranty whatsoever.

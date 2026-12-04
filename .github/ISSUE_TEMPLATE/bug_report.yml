@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 hidetzu
+
+name: Bug report
+description: The loader did something wrong, or stopped with [FAIL]
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Please do not paste serial numbers, MAC addresses, UUIDs or other values that
+        identify your machine. Remove them from logs before you paste.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: >
+        On QEMU: the QEMU version, the OVMF version (or the distribution package), and the
+        command line. On a real machine: the model and the firmware version.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: uefi-loader version
+      description: A tag or a commit (git rev-parse --short HEAD).
+
+  - type: textarea
+    id: config
+    attributes:
+      label: \uefi-loader.conf
+      description: Its contents, or "none" when there is no such file.
+      render: text
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Screen output or \log.txt
+      description: The loader's lines (from the screen, the serial console or \log.txt).
+      render: text
+
+  - type: dropdown
+    id: kernel
+    attributes:
+      label: Kernel
+      options:
+        - The example kernel (examples/minimal)
+        - My own kernel
