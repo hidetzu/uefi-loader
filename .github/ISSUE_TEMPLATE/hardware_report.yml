@@ -9,6 +9,8 @@ body:
       value: >
         Please do not paste serial numbers, MAC addresses, UUIDs or other values that
         identify your machine.
+        The loader's screen and \uefi-loader.log show the boot partition's GUID and the
+        cmdline: replace tokens, passwords and other secret values in them before you paste.
 
   - type: input
     id: model
@@ -58,4 +60,4 @@ body:
     id: notes
     attributes:
       label: Notes
-      description: Anything else (how you made the USB stick, \log.txt, what you saw on the screen).
+      description: Anything else (how you made the USB stick, \uefi-loader.log, what you saw on the screen).

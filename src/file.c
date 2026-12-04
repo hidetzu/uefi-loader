@@ -106,28 +106,29 @@ int read_small_file(EFI_BOOT_SERVICES *bs, EFI_HANDLE device, CHAR16 *name, void
   return n;
 }
 
-int write_file(EFI_BOOT_SERVICES *bs, EFI_HANDLE device, CHAR16 *name,
-               const void *buf, UINTN len) {
+int append_file(EFI_BOOT_SERVICES *bs, EFI_HANDLE device, CHAR16 *name,
+                const void *buf, UINTN len) {
   UINT64 mode = EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_CREATE;
   EFI_FILE_PROTOCOL *root;
   EFI_FILE_PROTOCOL *file;
   UINTN size = len;
-  int done;
+  int done = 0;
 
   if (!open_root(bs, device, &root))
     return 0;
   /*
-   * CREATE means "create if missing". An existing file is just opened and its
-   * contents stay, so writing less than before would leave the old tail.
-   * Delete it and create it again. Delete also closes the file.
+   * CREATE means "create if missing": an existing file is opened as it is. Never
+   * Delete it: the file may hold earlier runs (or be someone else's), and a Delete
+   * followed by a failed create would lose it. Write after its end instead, so the
+   * old contents stay as they were. A read-only file cannot be opened for writing,
+   * and then nothing is written.
    */
-  if (root->Open(root, &file, name, mode, 0) == EFI_SUCCESS)
-    file->Delete(file);
   if (root->Open(root, &file, name, mode, 0) != EFI_SUCCESS) {
     root->Close(root);
     return 0;
   }
-  done = file->Write(file, &size, (void *)buf) == EFI_SUCCESS && size == len;
+  if (file->SetPosition(file, 0xffffffffffffffffULL) == EFI_SUCCESS)
+    done = file->Write(file, &size, (void *)buf) == EFI_SUCCESS && size == len;
   /* Close makes the written data reach the disk */
   file->Close(file);
   root->Close(root);

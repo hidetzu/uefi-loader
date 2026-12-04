@@ -14,12 +14,12 @@
  *   4. Get the memory map and leave the firmware with ExitBootServices
  *   5. Call the kernel entry with the address of the handoff structure in rdi
  *
- * On failure, the loader shows [FAIL] and the reason on the screen, writes
- * everything it printed to \log.txt on the USB stick, and stops. On success
- * it does not write to the USB stick.
- * Only when built with make LOG=1, it also writes \log.txt on success, just
- * before ExitBootServices, with a summary of the memory map appended (to read
- * what happened on real hardware from the host).
+ * On failure, the loader shows [FAIL] and the reason on the screen, adds
+ * everything it printed to the end of \uefi-loader.log (LOG_FILE) on the USB stick,
+ * and stops. On success it does not write to the USB stick.
+ * Only when built with make LOG=1, it also adds to the log on success, just
+ * before ExitBootServices, with a summary of the memory map (to read what
+ * happened on real hardware from the host). No other file is written.
  */
 #include "build_config.h" /* build/build_config.h. LOG_ALWAYS (written by the Makefile) */
 #include "config/config.h"
@@ -28,6 +28,22 @@
 #include "file.h"
 #include "elf/elf_load.h"
 #include "uefi_loader.h"
+
+/* The log file at the root of the boot device. The loader only ever appends to it */
+#define LOG_FILE "\\uefi-loader.log"
+
+/* How much of the console buffer is already in LOG_FILE (so no line is added twice) */
+static UINTN log_saved;
+
+/* Add what was printed since the last call to LOG_FILE. Returns 1 on success */
+static int save_log(EFI_BOOT_SERVICES *bs, EFI_HANDLE device) {
+  UINTN len;
+  const char *log = console_log(&len);
+  if (!append_file(bs, device, L"" LOG_FILE, log + log_saved, len - log_saved))
+    return 0;
+  log_saved = len;
+  return 1;
+}
 
 /*
  * Type of the kernel entry. The kernel is a plain ELF, so it takes its
@@ -78,7 +94,7 @@ static void halt(void) {
 }
 
 /*
- * How to end on failure: write what was printed to \log.txt and stop.
+ * How to end on failure: add what was printed to LOG_FILE and stop.
  * Reading the USB stick on the host then shows what happened.
  * Call before ExitBootServices (it uses Boot Services).
  */
@@ -90,12 +106,8 @@ static void stop(EFI_BOOT_SERVICES *bs, EFI_HANDLE device) {
    */
   if (bs->SetWatchdogTimer(0, 0, 0, 0) != EFI_SUCCESS)
     info("could not stop the watchdog; the machine may reset in 5 minutes");
-  if (device) {
-    UINTN len;
-    const char *log = console_log(&len);
-    if (write_file(bs, device, L"\\log.txt", log, len))
-      info("wrote \\log.txt to the boot device");
-  }
+  if (device && save_log(bs, device))
+    info("wrote %s on the boot device", LOG_FILE);
   info("stopped. hold the power button to turn off.");
   halt();
 }
@@ -207,7 +219,7 @@ static const char *const mem_type_names[] = {
 
 /*
  * With make LOG=1: get the current memory map, print the number of entries and the
- * size per type, and write \log.txt. It differs from the final map handed to the
+ * size per type, and add the output to LOG_FILE. It differs from the final map handed to the
  * kernel only by what the loader uses from here to ExitBootServices (the memory
  * for the map, for example).
  */
@@ -239,10 +251,8 @@ static void log_memory_map(EFI_BOOT_SERVICES *bs, EFI_HANDLE device) {
       info("  %-18s %7lu %9lu", t < MEM_TYPES ? mem_type_names[t] : "(other)", entries[t],
            pages[t] * 4);
 
-  UINTN len;
-  const char *log = console_log(&len);
-  if (write_file(bs, device, L"\\log.txt", log, len))
-    ok("wrote \\log.txt (make LOG=1)");
+  if (save_log(bs, device))
+    ok("wrote %s (make LOG=1)", LOG_FILE);
 }
 
 /*

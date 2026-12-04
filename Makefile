@@ -8,7 +8,7 @@
 # This Makefile builds only the loader. The kernel and the disk image are built by the user of the
 # loader (examples/minimal is an example).
 #   make        build build/BOOTX64.EFI and build/compile_commands.json
-#   make LOG=1  build a loader that writes \log.txt on every boot (normally only on failure)
+#   make LOG=1  build a loader that adds to \uefi-loader.log on every boot (normally only on failure)
 #   make EXTRA_CFLAGS=-Werror  build with warnings as errors (as CI does)
 #   make test   run the host tests (test-elf, test-abi, test-screen, test-example, test-config; no QEMU)
 #   make test-elf  test ELF loading (src/elf/) with a valid ELF and ELFs broken in one place each
@@ -139,10 +139,13 @@ test-example:
 	@$(MAKE) --no-print-directory -s -C examples/minimal check
 
 # Boot the example kernel from the loader in QEMU. For each case (two modules
-# and a cmdline; no modules) build an ESP folder, boot it, and check the loader's output (module
-# addresses aligned to 4 KiB, cmdline) and the screen drawn by the example (screendump: background
-# color, white and orange squares, green in the top right). Details at the top of
-# test/example_boot.py. Output goes to build/test/example-boot/<case>/ (serial.log, screen.ppm).
+# and a cmdline; no modules; no configuration file) build an ESP folder, boot it, and check the
+# loader's output (module addresses aligned to 4 KiB, cmdline) and the screen drawn by the example
+# (screendump: background color, white and orange squares, green in the top right). One more case
+# names a module= file that does not exist and checks that the loader stops with [FAIL] and never
+# enters the kernel, and one more checks the log file on a failure (\uefi-loader.log). Details at
+# the top of test/example_boot.py. Output goes to build/test/example-boot/<case>/ (serial.log,
+# screen.ppm).
 # The location of OVMF can be changed with OVMF= (the directory, for the file names used by Arch's
 # edk2-ovmf), or with OVMF_CODE= and OVMF_VARS= (the two files, when the names differ: on Ubuntu,
 # OVMF_CODE=/usr/share/OVMF/OVMF_CODE_4M.fd OVMF_VARS=/usr/share/OVMF/OVMF_VARS_4M.fd)

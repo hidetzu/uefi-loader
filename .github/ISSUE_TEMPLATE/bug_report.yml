@@ -10,6 +10,8 @@ body:
       value: >
         Please do not paste serial numbers, MAC addresses, UUIDs or other values that
         identify your machine. Remove them from logs before you paste.
+        The loader's screen and \uefi-loader.log show the boot partition's GUID and the
+        cmdline: replace tokens, passwords and other secret values in them before you paste.
 
   - type: textarea
     id: what-happened
@@ -39,14 +41,16 @@ body:
     id: config
     attributes:
       label: \uefi-loader.conf
-      description: Its contents, or "none" when there is no such file.
+      description: >
+        Its contents, or "none" when there is no such file. Replace secret values in cmdline=
+        first.
       render: text
 
   - type: textarea
     id: output
     attributes:
-      label: Screen output or \log.txt
-      description: The loader's lines (from the screen, the serial console or \log.txt).
+      label: Screen output or \uefi-loader.log
+      description: The loader's lines (from the screen, the serial console or \uefi-loader.log).
       render: text
 
   - type: dropdown

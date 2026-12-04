@@ -22,9 +22,15 @@ static const Elf64_Phdr *phdr(const unsigned char *buf, const Elf64_Ehdr *eh,
   return (const Elf64_Phdr *)(buf + eh->e_phoff) + i;
 }
 
-/* Whether [a, a + n) and [b, b + m) overlap. Call only after checking neither overflows */
-static int overlaps(uint64_t a, uint64_t n, uint64_t b, uint64_t m) {
-  return n != 0 && m != 0 && a < b + m && b < a + n;
+/*
+ * Whether [a, a + n) and [b, b + m) touch a common ELF_PAGE_SIZE page. Call only
+ * with n and m not 0, and after checking neither sum overflows. Compares page
+ * numbers (first and last page of each range), so nothing is rounded up past 2^64
+ */
+static int shares_page(uint64_t a, uint64_t n, uint64_t b, uint64_t m) {
+  uint64_t a_first = a / ELF_PAGE_SIZE, a_last = (a + n - 1) / ELF_PAGE_SIZE;
+  uint64_t b_first = b / ELF_PAGE_SIZE, b_last = (b + m - 1) / ELF_PAGE_SIZE;
+  return a_first <= b_last && b_first <= a_last;
 }
 
 /* Checks one PT_LOAD. Returns 1 on success */
@@ -81,6 +87,18 @@ int elf_check(const unsigned char *buf, uint64_t size,
     return 0;
   }
   /*
+   * The program headers are read in place as Elf64_Phdr (phdr below), so the table
+   * must start at a multiple of the structure's alignment (8). buf itself comes from
+   * the firmware's pool (8-aligned) or malloc. x86-64 would read an unaligned table
+   * anyway, but in C that is undefined behavior, so it is refused (our rule; ld.lld
+   * puts the table at 64, right after the header)
+   */
+  if (eh->e_phoff % _Alignof(Elf64_Phdr) != 0) {
+    ops->fail("e_phoff %#lx is not a multiple of %lu (the alignment of Elf64_Phdr)",
+              eh->e_phoff, (uint64_t)_Alignof(Elf64_Phdr));
+    return 0;
+  }
+  /*
    * gABI e_type. Only executables placed at fixed addresses (ET_EXEC). ET_DYN
    * (shared libraries and PIE) is rejected, since it needs its relocations applied
    */
@@ -102,16 +120,19 @@ int elf_check(const unsigned char *buf, uint64_t size,
     if (ph->p_memsz == 0) /* gABI: p_memsz may be 0. Nothing to place */
       continue;
     /*
-     * PT_LOAD segments must not overlap where they are placed (our own rule; the
-     * gABI does not define the contents of p_paddr. If they overlapped, a later one
-     * would overwrite an earlier one). Earlier PT_LOADs have passed check_segment,
-     * so the sums do not overflow
+     * PT_LOAD segments must not share a page where they are placed (our own rule;
+     * the gABI does not define the contents of p_paddr). Each PT_LOAD is allocated
+     * as whole pages (load_segment), so a second segment in the same page would
+     * only fail later, at allocation, after the first one was placed. Refusing here
+     * keeps the promise that nothing is allocated when a check fails. This also
+     * covers overlapping bytes. Earlier PT_LOADs have passed check_segment, so the
+     * sums do not overflow
      */
     for (uint64_t j = 0; j < i; j++) {
       const Elf64_Phdr *q = phdr(buf, eh, j);
-      if (q->p_type == PT_LOAD &&
-          overlaps(ph->p_paddr, ph->p_memsz, q->p_paddr, q->p_memsz)) {
-        ops->fail("PT_LOAD at %#lx-%#lx overlaps PT_LOAD at %#lx-%#lx",
+      if (q->p_type == PT_LOAD && q->p_memsz != 0 &&
+          shares_page(ph->p_paddr, ph->p_memsz, q->p_paddr, q->p_memsz)) {
+        ops->fail("PT_LOAD at %#lx-%#lx shares a 4 KiB page with PT_LOAD at %#lx-%#lx",
                   ph->p_paddr, ph->p_paddr + ph->p_memsz, q->p_paddr,
                   q->p_paddr + q->p_memsz);
         return 0;

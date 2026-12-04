@@ -4,7 +4,7 @@
  * The loader's output. The same text goes to three places:
  *   screen (GOP)  drawn by screen.c, after console_attach_screen
  *   serial        UEFI ConOut (StdErr once drawing on the screen starts)
- *   buffer        written to \log.txt on the USB stick on failure
+ *   buffer        added to \uefi-loader.log on the USB stick on failure
  */
 #pragma once
 

@@ -59,13 +59,33 @@ The line `boot partition: partition 1 is not on a GPT disk` is not an error: the
 shows with `fat:rw:` is not a GPT disk (see "What `efi_main` does" in
 [docs/internals.md](docs/internals.md)).
 
+What the example kernel draws after the jump (two modules, so two orange squares):
+
+![The example kernel's screen on QEMU: a navy background, a row of white squares for the memory map entries, two orange squares for the modules and a green square in the top right corner](docs/example.png)
+
 Tests: `make test` runs the host tests (no QEMU). `make test-example-boot` boots the example on
 QEMU and checks the screen automatically.
 
-On a real machine: put `build/BOOTX64.EFI` at `\EFI\BOOT\BOOTX64.EFI` on a FAT32 EFI System
-partition (for example on a USB stick), with your kernel and configuration file at the root, and
-choose the disk in the firmware's boot menu. If the loader stops with `[FAIL]`, read `\log.txt`
-on that partition (see "`\log.txt`" in [docs/internals.md](docs/internals.md)).
+## Run on a real machine
+
+Before you start:
+
+- The loader is not signed and does not support Secure Boot. Turn Secure Boot off in the
+  firmware settings (on a Mac with a T2 chip, in Startup Security Utility, which also has to
+  allow booting from external media for a USB stick)
+- The loader uses the GOP mode the firmware has already set (it does not change modes). That mode
+  must have a framebuffer the loader can write to directly, in RGB or BGR order
+  (`PixelRedGreenBlueReserved8BitPerColor` or `PixelBlueGreenRedReserved8BitPerColor`).
+  Otherwise the loader stops at once, before it reads or writes any file
+- The loader does not verify what it loads: it runs whatever kernel and modules the configuration
+  file names. Use only an ESP, a kernel and modules you trust
+
+Put `build/BOOTX64.EFI` at `\EFI\BOOT\BOOTX64.EFI` on a FAT32 EFI System partition (for example on
+a USB stick), with your kernel and configuration file at the root, and choose the disk in the
+firmware's boot menu. If the loader stops with `[FAIL]`, read `\uefi-loader.log` on that partition
+(see "`\uefi-loader.log`" in [docs/internals.md](docs/internals.md)). The loader adds to the end of
+that file and never deletes or writes any other file. The log, like the screen, shows the boot
+partition's GUID and the cmdline; remove secret values before you share it.
 
 ## Configuration file
 
@@ -102,11 +122,12 @@ the screen and font, and notes from QEMU and a real machine.
 
 - QEMU 11.1.3 (`-machine q35`) with OVMF from Arch's edk2-ovmf 202608: the example kernel with
   `make run-example` and `make test-example-boot` (with and without modules), on 2026-12-04
-- An Intel Mac with a T2 chip: the loader read `\uefi-loader.conf`, placed the author's own
-  kernel and a disk image module, and the kernel read the handoff structure, on 2026-12-04. The
-  example kernel itself was not booted there
-- Not checked: Secure Boot (not supported), other real machines, and a handoff block or modules
-  placed above 4 GiB
+- An Intel Mac with a T2 chip (Secure Boot off): the loader read `\uefi-loader.conf`, placed the
+  author's own kernel and a disk image module, and handed over to it; the kernel read the handoff
+  structure, on 2026-12-04
+- Not checked: the example kernel in this repository on any real machine (it was booted on QEMU
+  only), Secure Boot (not supported), other real machines, and a handoff block or modules placed
+  above 4 GiB
 
 ## Issues
 

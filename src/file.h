@@ -30,6 +30,9 @@ int read_file_pages(EFI_BOOT_SERVICES *bs, EFI_HANDLE device, CHAR16 *name,
 int read_small_file(EFI_BOOT_SERVICES *bs, EFI_HANDLE device, CHAR16 *name, void *buf,
                     UINTN max);
 
-/* Write len bytes of buf to name on device (old contents are discarded). Returns 1 on success */
-int write_file(EFI_BOOT_SERVICES *bs, EFI_HANDLE device, CHAR16 *name,
-               const void *buf, UINTN len);
+/*
+ * Add len bytes of buf at the end of name on device, creating the file if it does not exist.
+ * An existing file is never deleted or shortened. Returns 1 on success
+ */
+int append_file(EFI_BOOT_SERVICES *bs, EFI_HANDLE device, CHAR16 *name,
+                const void *buf, UINTN len);

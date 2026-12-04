@@ -88,7 +88,7 @@ efi_main(image, system_table)
   +-- load_modules                     [ OK ] module \disk.img (... bytes) at 0x...000, in the order
   |                                    of the module= lines
   +-- [ OK ] cmdline "..."
-  +-- log_memory_map                   only with make LOG=1: write a memory map summary to \log.txt
+  +-- log_memory_map                   only with make LOG=1: add a memory map summary to the log
   +-- "handing over at 0x... (N modules)"  the last line, also on the serial port
   |
   +-- exit_and_jump
@@ -97,13 +97,13 @@ efi_main(image, system_table)
   |     ((sysv_abi)entry)(info)        to the kernel's entry; the handoff address is in rdi
   |
   +-- on failure (stop)                print [FAIL] and the reason, stop the watchdog,
-                                       write the output to \log.txt and halt
+                                       add the output to \uefi-loader.log and halt
 ```
 
 - On failure, the loader halts (`hlt`) with the error on the screen. Turn the machine off with the
   power button.
 - Booting on QEMU without `kernel.elf` shows `[FAIL] \kernel.elf: not found` and halts
-  (observed; the text was also in `\log.txt`).
+  (observed; the text was also in `\uefi-loader.log`).
 - On QEMU, the folder shown with `fat:rw:` is not a GPT disk, so the loader prints
   `boot partition: partition 1 is not on a GPT disk` and leaves `boot_part_guid` unset (observed).
 
@@ -129,7 +129,7 @@ loader (BOOTX64.EFI, MS ABI)                       kernel (kernel.elf, System V 
   map (`AllocatePool`, ConOut output). Doing so would make `MapKey` stale and `ExitBootServices`
   would fail. If it fails anyway, the loader gets the map again and retries once.
 - After `ExitBootServices`, neither ConOut nor boot services (`Stall`, `AllocatePool`, files) can
-  be used (see "`\log.txt`" under "Output"). The screen (the GOP framebuffer) can still be drawn
+  be used (see "`\uefi-loader.log`" under "Output"). The screen (the GOP framebuffer) can still be drawn
   on if its address is known.
 
 ## Running QEMU by hand
@@ -146,7 +146,7 @@ loader (BOOTX64.EFI, MS ABI)                       kernel (kernel.elf, System V 
 OVMF is EDK II (an open-source UEFI implementation) built for virtual machines. Real firmware
 (for example Apple's UEFI on a Mac) also looks for `\EFI\BOOT\BOOTX64.EFI` on removable media.
 
-### The screenshot in the README
+### The screenshots in the README
 
 The picture in the README (`loader.png`, next to this file) is the loader's screen in the
 "modules" case of `make test-example-boot` (two modules). Once the loader jumps, the example draws
@@ -177,6 +177,17 @@ ffmpeg -i $E/loader.ppm -vf crop=512:232:0:0,scale=1024:464:flags=neighbor \
 
 The Python lines in gdb send `screendump` to the monitor and wait for its prompt to come back,
 so the file is written before `kill` stops QEMU. Two runs gave the same PNG byte for byte.
+
+The second picture (`example.png`) is what the example draws after the jump, in the same
+"modules" case: the screen that `make test-example-boot` itself takes and checks, reduced to a
+quarter (320x200) with nearest-neighbor scaling, so each 16x16 box becomes 4x4. The number of
+white boxes (memory map entries) can differ by one from run to run. From the top directory:
+
+```sh
+make test-example-boot
+ffmpeg -i build/test/example-boot/modules/screen.ppm -vf scale=320:200:flags=neighbor \
+    -pred mixed docs/example.png
+```
 
 ### When there is nothing to boot (observed)
 
@@ -223,12 +234,16 @@ How to read the `memmap` types (which ones a kernel may reuse is in SPEC.md, sec
 
 The loader draws its own text on the GOP framebuffer, because on some machines (the Mac used for
 testing is one) the text that firmware prints through ConOut never appears on the screen. The same
-text also goes to the serial console and to a buffer (see "`\log.txt`" below).
+text also goes to the serial console and to a buffer (see "`\uefi-loader.log`" below).
 
-### `\log.txt`
+### `\uefi-loader.log`
 
-The text the loader printed (the buffer above) is written to `\log.txt` at the root of the
-partition the loader was loaded from:
+The text the loader printed (the buffer above) is added to the end of `\uefi-loader.log` at the
+root of the partition the loader was loaded from (`LOG_FILE` in `src/main.c`). The file is created
+if it does not exist. An existing file is never deleted or shortened (`append_file` in
+`src/file.c`), so earlier runs stay above the new one; each run starts with the `uefi-loader  (UEFI
+...)` line. Delete the file yourself when you no longer need it. The loader writes no other file.
+The text is written:
 
 - On failure (`stop` in `src/main.c`), before halting. This is the only way to read the error
   later on a machine without a serial port
@@ -236,6 +251,9 @@ partition the loader was loaded from:
   (`log_memory_map`). A normal loader writes nothing to the disk on success
 - Never after `ExitBootServices` (files are a boot service). So if the kernel returns from its
   entry point, the `[FAIL]` line is on the screen only
+
+The log holds the same lines as the screen, among them the boot partition's GUID and the
+`cmdline` line. Remove secret values (tokens in `cmdline=`, for example) before sharing it.
 
 ### Drawing text on the screen
 

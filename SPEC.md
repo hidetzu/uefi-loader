@@ -19,7 +19,8 @@ This document describes what the kernel must do at that point and what the loade
 
 The loader reads `\kernel.elf` at the root of the ESP (this can be changed in the configuration
 file; section 6). `elf_check` in `src/elf/elf_load.c` performs all checks before anything is
-placed. If any check fails, the loader stops without allocating any memory.
+placed. If any check fails, the loader stops without allocating any memory. The only failure
+after placing has begun is memory that the firmware is already using (section 1.3).
 
 ### 1.1 Format
 
@@ -27,8 +28,8 @@ placed. If any check fails, the loader stops without allocating any memory.
 - `e_type` is `ET_EXEC` (an executable that runs at fixed addresses). `ET_DYN` (PIE, shared
   libraries) is rejected
 - `e_phentsize` is the size of `Elf64_Phdr`, and the program header table fits in the file
-- `e_phoff` should be a multiple of 8. The loader does not check this (x86-64 can read
-  unaligned data). Linkers such as ld.lld place the table right after the header at offset 64,
+- `e_phoff` is a multiple of 8 (the alignment of `Elf64_Phdr`; the loader reads the table in place
+  as structures). Linkers such as ld.lld place the table right after the header at offset 64,
   so this normally holds
 
 ### 1.2 How PT_LOAD segments are placed
@@ -49,16 +50,18 @@ What the kernel must do:
 
 - Align `p_paddr` to 4 KiB. Aligning `p_offset` to 4 KiB as well keeps the linker output simple
   (`-z max-page-size=0x1000`; with the default 2 MiB alignment the file becomes larger)
-- Do not put two `PT_LOAD` segments in the same 4 KiB page. The loader rejects segments whose byte
-  ranges overlap, but does not check for shared pages. If two segments share a page, allocating
-  the second one fails because the page is already in use
+- Do not put two `PT_LOAD` segments in the same 4 KiB page. Each segment is allocated as whole
+  pages, so the loader rejects segments that share a page (and therefore also segments whose bytes
+  overlap) before anything is placed
 - Place the segments in memory that is free in the firmware's map (`EfiConventionalMemory`).
   Avoid the first 1 MiB, which legacy PC conventions may still use (the example is placed at 1 MiB)
 
 ### 1.3 When the kernel cannot be placed
 
 If the allocation fails, the loader shows `[FAIL] memory <start>-<end> is in use` (the page range
-it tried to allocate) and stops. It does not jump to the kernel.
+it tried to allocate) and stops. It does not jump to the kernel. Segments placed before that one
+stay allocated (the loader stops anyway). This cannot be checked from the ELF alone, since it
+depends on the firmware's memory map.
 
 ### 1.4 Higher-half kernels
 

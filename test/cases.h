@@ -85,6 +85,10 @@ static void t_et_dyn(struct t_elf *e) { t_eh(e)->e_type = ET_DYN; }
 static void t_phentsize(struct t_elf *e) { t_eh(e)->e_phentsize = 64; }
 /* B overlaps A */
 static void t_overlap(struct t_elf *e) { t_ph(e, 1)->p_paddr = T_BASE + 0x80; }
+/* B's bytes do not overlap A's, but B starts in A's page (both would allocate page T_BASE) */
+static void t_shared_page(struct t_elf *e) { t_ph(e, 1)->p_paddr = T_BASE + 0x800; }
+/* The program header table starts 4 bytes after the header: not a multiple of 8 */
+static void t_phoff_align(struct t_elf *e) { t_eh(e)->e_phoff = sizeof(Elf64_Ehdr) + 4; }
 /* The entry point is in no PT_LOAD (in the gap between A and B) */
 static void t_entry_out(struct t_elf *e) { t_eh(e)->e_entry = T_BASE + 0x1000; }
 static void t_no_load(struct t_elf *e) {
@@ -110,7 +114,9 @@ static const struct t_case t_cases[] = {
     {"paddr-wrap", t_paddr_wrap, "wraps around"},
     {"et-dyn", t_et_dyn, "not ET_EXEC"},
     {"phentsize", t_phentsize, "bad program headers"},
-    {"overlap", t_overlap, "overlaps"},
+    {"overlap", t_overlap, "shares a 4 KiB page"},
+    {"shared-page", t_shared_page, "shares a 4 KiB page"},
+    {"phoff-align", t_phoff_align, "e_phoff 0x44 is not a multiple of 8"},
     {"entry-out", t_entry_out, "outside the loaded segments"},
     {"no-load", t_no_load, "no PT_LOAD"},
     {"filesz-big", t_filesz_big, "p_filesz"},
